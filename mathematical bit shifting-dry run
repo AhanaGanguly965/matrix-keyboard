@@ -1,0 +1,75 @@
+The key idea behind debounce 
+ Accept a key only if the same bit pattern repeats for several scans.
+Bit shifting helps us track repeated patterns efficiently.
+
+dry run for 1 key press:
+The key idea behind debounce (1 line)
+
+Assumptions
+
+Key is active-HIGH
+  1 = pressed
+  0 = not pressed
+
+We use a 4-bit debounce shift register(for this example only,in the code 32 bit reg is used)
+Key is accepted only if all bits = 1
+
+Variables
+history (4 bits) = 0000   // debounce register
+
+Mathematical Bit-Shift Operation Used
+history = (history << 1) | key_read
+
+
+Meaning:
+
+Shift old bits left
+
+Insert latest key reading at LSB
+
+Step-by-Step Binary Debounce
+🟡 Initial state (no press)
+Key read:   0
+history:   0000
+
+🔴 First contact (bounce starts)
+Key read:   1
+history = (0000 << 1) | 1 = 0001
+  ❌ Not stable yet
+
+🔴 Bounce (contact opens briefly)
+Key read:   0
+history = (0001 << 1) | 0 = 0010
+  ❌ Still unstable
+
+🔴 Bounce again
+Key read:   1
+history = (0010 << 1) | 1 = 0101
+  ❌ Not stable
+
+🟢 Contact starts to becomes stable
+Key read:   1
+history = (0101 << 1) | 1 = 1011
+  ❌ Almost reaching but still not stable
+
+🟢 Still stable
+Key read:   1
+history = (1011 << 1) | 1 = 0111
+  ❌ One bit still 0
+
+🟢 Fully debounced (ACCEPT PRESS)
+Key read:   1
+history = (0111 << 1) | 1 = 1111
+    ✅ Debounced key press detected
+
+Debounce Condition Check
+if (history == 1111)
+    key_is_pressed = TRUE
+
+What happens on key release?
+Same logic, but now key reads 0:
+
+history → 1110 → 1100 → 1000 → 0000
+
+Only when it becomes 0000 → release accepted.
+
