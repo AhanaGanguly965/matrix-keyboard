@@ -1,0 +1,127 @@
+// Number of rows and columns in the key matrix
+#define ROWS 5
+#define COLS 5
+
+// Number of consecutive stable scans needed for debounce
+#define DEBOUNCE_COUNT 5
+
+// Arduino pins connected to matrix rows
+byte rowPins[ROWS] = {2, 3, 4, 5, A0};
+
+// Arduino pins connected to matrix columns
+byte colPins[COLS] = {6, 7, 8, 10, 11};
+
+// Stores current scanned key state (each bit = one key)
+uint32_t keyState = 0;
+
+// Stores debounced and stable key state
+uint32_t stableState = 0;
+
+// Debounce counter
+uint8_t debounce = 0;
+
+void setup() {
+
+  // Configure all row pins as outputs and keep them HIGH (inactive)
+  for (int r = 0; r < ROWS; r++) {
+    pinMode(rowPins[r], OUTPUT);
+    digitalWrite(rowPins[r], HIGH);
+  }
+
+  // Configure column pins as inputs with internal pull-up resistors
+  for (int c = 0; c < COLS; c++) {
+    pinMode(colPins[c], INPUT_PULLUP);
+  }
+}
+
+/* ===== Matrix Scanning Function =====
+   Scans the matrix and stores key states
+   using mathematical bit shifting */
+uint32_t scanMatrix() {
+  uint32_t keys = 0;    // local variable to store scan result
+
+  // Activate one row at a time
+  for (int r = 0; r < ROWS; r++) {
+
+    // Pull current row LOW to detect pressed keys
+    digitalWrite(rowPins[r], LOW);
+
+    // Read all columns for the active row
+    for (int c = 0; c < COLS; c++) {
+
+      // If column reads LOW, key is pressed
+      if (!digitalRead(colPins[c])) {
+
+        // Calculate unique bit position for this key
+        int index = r * COLS + c;
+
+        // Set corresponding bit using left shift
+        keys |= (1UL << index);
+      }
+    }
+
+    // Deactivate the row before moving to next
+    digitalWrite(rowPins[r], HIGH);
+  }
+
+  // Return complete 25-bit key state
+  return keys;
+}
+
+/* ===== Priority Encoder =====
+   Priority order:
+   1. Bottommost row
+   2. Rightmost key */
+int priorityEncode(uint32_t keys) {
+
+  // Scan from bottom row to top row
+  for (int r = ROWS - 1; r >= 0; r--) {
+
+    // Scan from rightmost column to leftmost
+    for (int c = COLS - 1; c >= 0; c--) {
+
+      // Calculate bit index
+      int index = r * COLS + c;
+
+      // If bit is set, this key has highest priority
+      if (keys & (1UL << index)) {
+        return index;
+      }
+    }
+  }
+
+  // No key pressed
+  return -1;
+}
+
+void loop() {
+
+  // Perform one full matrix scan
+  uint32_t current = scanMatrix();
+
+  // Check if key state is stable
+  if (current == keyState) {
+
+    // Increment debounce counter if stable
+    if (debounce < DEBOUNCE_COUNT)
+      debounce++;
+
+  } else {
+    // Reset debounce counter if state changes
+    debounce = 0;
+  }
+
+  // If stable for required count, accept state
+  if (debounce == DEBOUNCE_COUNT) {
+    stableState = current;
+
+    // Get highest-priority key
+    int key = priorityEncode(stableState);
+
+    // 'key' now contains the key number (0–24)
+    // Use it as required
+  }
+
+  // Store current scan for next comparison
+  keyState = current;
+}
