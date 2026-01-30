@@ -1,0 +1,35 @@
+#include <SPI.h>
+
+const int CS_PIN = 10;
+
+// Write to MCP4822 Channel A
+void writeDAC(uint16_t value)
+{
+  value &= 0x0FFF;            // 12-bit limit
+  uint16_t command = 0x3000 | value;  // Ch A, gain 1x, active
+
+  digitalWrite(CS_PIN, LOW);
+  SPI.transfer16(command);
+  digitalWrite(CS_PIN, HIGH);
+}
+
+void setup()
+{
+  pinMode(CS_PIN, OUTPUT);
+  digitalWrite(CS_PIN, HIGH);
+
+  SPI.begin();
+  SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));
+}
+
+void loop()
+{
+  // Play 2 octaves (24 semitones)
+  for (int semitone = 0; semitone <= 24; semitone++)
+  {
+    uint16_t dacCode = semitone * 100;  // 0.6 V/oct exact
+
+    writeDAC(dacCode);
+    delay(500);
+  }
+}
